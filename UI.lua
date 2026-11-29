@@ -394,7 +394,9 @@ local function BuildPanel()
 
     local P = VoidUI.palette
     local aR, aG, aB = P.accent[1], P.accent[2], P.accent[3]
-    local PANEL_W, PANEL_H = 540, 480
+    -- 680 tall: at 480 a Forever crafting tab left the "Step by step" list ~70px between the cap text and
+    -- the vendor-recipes block, so only its heading showed (the user, 2026-11-28, Blacksmithing/Engineering)
+    local PANEL_W, PANEL_H = 540, 680
 
     panel = CreateFrame("Frame", "VoidProf_Panel", UIParent, "BackdropTemplate")
     panel:SetSize(PANEL_W, PANEL_H)

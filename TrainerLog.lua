@@ -50,6 +50,8 @@ local function record()
     if pos then rec.map, rec.x, rec.y = map, pos.x, pos.y end
     rec.t = time()
     VoidProfDB.trainers[npc] = rec
+    -- learn skills and trainers just measured: the leveling plans pick them up now (2026-11-28)
+    if VoidProf.LevelUI and VoidProf.LevelUI.Invalidate then VoidProf.LevelUI:Invalidate() end
 end
 TL.Record = record
 

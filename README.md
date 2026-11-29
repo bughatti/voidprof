@@ -32,8 +32,19 @@ Open it with `/vp` or the minimap button. Every profession you have gets its own
 - **Recipes you can buy count too:** a recipe a vendor sells for gold (with **VoidGPS**) or that's on the Auction House competes with the ones you know, its price included. The plan says which recipe to buy, from whom, where and for how much, and that vendor comes first in the tab's recipe list
 - **Farming counts too:** for each material the plan compares the Auction House, a vendor and getting it yourself, and takes the cheapest. Getting it yourself means killing mobs that drop it (meat, cloth, eggs...), fishing, picking herbs, mining or skinning, by your level and your skills. Your time is valued by your level (15g an hour at 60), and the plan lists what to farm, where and about how long it takes, apart from the gold total
 - Fish come from where you've caught them yourself: VoidProf logs every catch per zone, and before that it uses Classic's waters
-- **Selling what you make counts:** what your crafts bring back (vendor, or the Auction House after its cut for up to 20 of each) lowers the cost; the summary says what it costs all told
-- Vendor-sold materials are priced at the nearest vendor (with **VoidGPS**), and VoidAH's Professions tab sends them to VoidGPS's errands list
+- **Selling what you make counts, at what really sells:** with VoidAH's scans, a craft counts on the Auction House at the price it actually sold for (after the cut), only as many as sold in the last 14 days; something that's listed but never sells counts at the vendor's price. The summary says what it costs all told
+- **Every step shows its money:** what you buy, your own materials used, what selling brings back, the gold per skill point, and the recipe it beat
+- **Buy now, not later:** the shopping list stops at the first recipe you can't learn yet (or your next rank). Buy only what gets you there; the rest is greyed and priced again when you arrive
+- **Learn skills from the trainer's own window:** open a trainer once and VoidProf knows the skill each recipe really needs there. Recipes no trainer of yours teaches are left out
+- Two recipes you craft in turns (one makes what the other uses) show as one line
+- Vendor-sold materials are priced at the nearest vendor (with **VoidGPS**), and VoidAH's Professions tab sends them to VoidGPS's errands list. A vendor who walks a route is marked "walks around"
+
+### WoW Forever: money marks in the game's profession window
+- **A dot on every recipe you know**, in the game's own profession window, so you don't need to open VoidProf: green = it makes money, or costs no more per skill point than VoidProf's pick at your skill; orange = it gives a skill point but costs more per point than that pick; red = no skill point and it loses money; ? = a material has no price yet
+- The game's own recipe colors still say whether you get a skill point; the dot is only about money
+- **Hover a dot for the numbers:** each material and its price (and who sells it, or the Auction House), what the craft brings back (and how many it makes), the profit or cost per craft, and while leveling the skill-up chance, the gold per point and VoidProf's pick
+- **Add mats to list** in the recipe box: Auction House materials go on VoidAH's shopping list with how many you need (what's in your bags and bank counts toward it), vendor goods on VoidGPS's errands list. While a recipe is orange or yellow, enough for the crafts until it turns green; otherwise the number next to Create
+- **Needs VoidAH** (its prices and sales are what the dots use): on by default when VoidAH is loaded, with a **Money marks** checkbox in the recipe box
 
 ### WoW Forever: past the skill cap
 - Classic skills stop at 75, 150 and 225 until you learn the next rank. Each profession tab says what lifts yours: the trainer rank, or for **Cooking, Fishing and First Aid** the Expert book (who sells it and where) and the Artisan quest

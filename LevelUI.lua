@@ -158,19 +158,52 @@ function LUI:Render(child, profName, y)
     -- trainer, 2026-11-09: "doesnt list the instructions in order"; the path used to come last).
     local skill = plan.skillLevel or plan.start or 0
     local steps = plan.steps or {}
+    -- at your cap with nothing planned past it (no prices yet): the rank-up line on its own (Sol review)
+    if #steps == 0 and plan.rankUp then
+        local ru = plan.rankUp
+        local text = ("%sAt %d: %s|r%s"):format(GOLD, ru.at, ru.text, ru.where and (DIM .. "  " .. ru.where .. "|r") or "")
+        lines[#lines + 1] = " "
+        lines[#lines + 1] = ru.go and { text = text, go = ru.go } or text
+    end
     if #steps > 0 then
         lines[#lines + 1] = " "
         lines[#lines + 1] = GOLD .. "Step by step|r"
+        local ru, ruShown = plan.rankUp, false
         for i, st in ipairs(steps) do
+            -- your cap is crossed here: raise it first (click: the way to who does it)
+            if ru and st.afterRank and not ruShown then
+                ruShown = true
+                local text = ("%sAt %d: %s|r%s%s"):format(GOLD, ru.at, ru.text,
+                    ru.where and (DIM .. "  " .. ru.where .. (ru.go and ", click: the way there" or "") .. "|r") or "",
+                    ru.needs and ("  " .. RED .. "needs " .. ru.needs .. "|r") or "")
+                lines[#lines + 1] = ru.go and { text = text, go = ru.go } or text
+            end
             local done, now = skill >= st.endSkill, skill >= st.startSkill and skill < st.endSkill
-            local learn = st.known == false and ("  " .. RED .. "learn it first: " .. (st.source or "trainer") .. "|r") or ""
-            local row = ("%d. %d-%d: craft %d %s%s"):format(i, st.startSkill, st.endSkill, st.count, st.recipe, learn)
+            local learn = st.known == false and ("  " .. RED .. "learn it first: " .. (st.source or "trainer") .. "|r"
+                -- no trainer window has shown its learn skill yet: the plan uses the late yellow point
+                .. (st.learnUnchecked and (DIM .. " (learn skill not checked yet: open a trainer once and the plan corrects it)|r") or "")) or ""
+            local row = ("%d. %d-%d: craft %d %s%s%s"):format(i, st.startSkill, st.endSkill, st.count, st.recipe,
+                st.with and (DIM .. " (in turns with " .. st.with .. ")|r") or "", learn)
             local text = done and (DIM .. "  " .. row .. "  (done)|r")
                 or now and (GREEN .. "> " .. row .. "|r")
                 or ("  " .. row)
             -- a recipe to learn: click = waypoint to its trainer / vendor (the user, 2026-11-15: "i cant
             -- click on it to find out who or where it is")
             lines[#lines + 1] = (not done and st.known == false) and { text = text, go = st.go, step = st } or text
+            -- the money behind the pick: buy, back from selling, per point, and what it beat (the user, 2026-11-28:
+            -- "it has to be in comparison to how much it costs to buy the mats to make the thing that then sells")
+            if not done and st.perPoint then
+                local function g(c) local t = money(c); return t ~= "" and t or "0" end
+                lines[#lines + 1] = ("      %sbuy %s%s%s  \194\183  %s a point%s|r"):format(GOLD, g(st.buyG or 0),
+                    (st.ownG or 0) >= 1 and (DIM .. " + your mats (" .. g(st.ownG) .. ")" .. GOLD) or "",
+                    (st.backG or 0) >= 1 and ("  \194\183  sells back " .. g(st.backG)) or "",
+                    g(math.max(0, st.perPoint)),
+                    -- the runner-up as it stood when this step began: both scores at the same skill
+                    (st.alt and st.altPerPoint and st.firstPerPoint) and (DIM .. ("  (at %d it beat %s: %s vs %s a point)"):format(
+                        st.cmpAt or st.startSkill, st.alt, g(math.max(0, st.firstPerPoint)), g(math.max(0, st.altPerPoint)))) or "")
+            end
+            -- what you make sells like (VoidAH's scans): the user, 2026-11-28, leggings that never sold
+            if not done and st.sells then lines[#lines + 1] = DIM .. "      " .. st.sells .. "|r" end
             -- what the step takes and where it's sold, one line per vendor (click: the way there)
             -- (the user, 2026-11-17, Poisons: "where to get [them] from ... walk through each leveling piece")
             if not done and st.need and #st.need > 0 then
@@ -197,7 +230,7 @@ function LUI:Render(child, profName, y)
                 lines[#lines + 1] = DIM .. "      takes " .. table.concat(parts, ", ") .. "|r"
                 for _, k in ipairs(order) do
                     local b = byVendor[k]
-                    lines[#lines + 1] = { text = ("      %sbuy at %s%s:|r %s%s|r"):format(DIM, b.v.name, b.v.zone and (", " .. b.v.zone) or "",
+                    lines[#lines + 1] = { text = ("      %sbuy at %s%s:|r %s%s|r"):format(DIM, b.v.name .. (b.v.walks and " (walks around)" or ""), b.v.zone and (", " .. b.v.zone) or "",
                             DIM, table.concat(b.items, ", ")),
                         go = { kind = "vendor", name = b.v.name, map = b.v.map, x = b.v.x, y = b.v.y, item = b.item } }
                 end
@@ -252,11 +285,16 @@ function LUI:Render(child, profName, y)
         -- a vendor reagent names its nearest vendor and is a click away (the user, 2026-11-17, the
         -- Poisons tab: "kind of bare"; Deathweed and the vials come from a poison vendor)
         local v = m[5]
-        local text = ("  %dx %s  %s%s%s|r"):format(m[1], m[2], DIM, m[4] or "",
-            v and v.name and ("  at " .. v.name .. (v.zone and (", " .. v.zone) or "")) or "")
+        local nowN = m[6] or m[1]   -- how many to buy now (up to plan.gateAt); the rest later
+        local text = nowN <= 0
+            and ("  %s%dx %s  later|r"):format(DIM, m[1], m[2])
+            or ("  %dx %s  %s%s%s%s|r"):format(nowN, m[2], DIM, m[4] or "",
+                v and v.name and ("  at " .. v.name .. (v.walks and " (walks around)" or "") .. (v.zone and (", " .. v.zone) or "")) or "",
+                nowN < m[1] and ("  +" .. (m[1] - nowN) .. " later") or "")
         buy[#buy + 1] = (v and v.map and v.x) and { text = text, go = { kind = "vendor", name = v.name, map = v.map, x = v.x, y = v.y, item = m[3] } } or text
     end
-    list(lines, "Still to buy|r" .. DIM .. (#buy > 0 and " (a line with a vendor: click it for the way)" or ""), buy)
+    list(lines, "Still to buy|r" .. DIM .. (plan.gateAt and (" (buy now what gets you to " .. plan.gateAt .. "; \"later\" = after that)") or "")
+        .. (#buy > 0 and " (a line with a vendor: click it for the way)" or ""), buy)
     if #buy > 0 then
         lines[#lines + 1] = DIM .. (VoidAH_Price and "VoidAH's Professions tab at the Auction House has Buy buttons for these."
             or "Prices are the game's listed ones; VoidAH adds your Auction House prices and Buy buttons.") .. "|r"

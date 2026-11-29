@@ -1,5 +1,16 @@
 # VoidProf Changelog
 
+## 1.8.0 — 2026-11-29
+
+- **New: money marks in the game's own profession window (WoW Forever, with VoidAH).** Every recipe you know gets a dot: green = it makes money, or costs no more per skill point than VoidProf's pick; orange = a skill point that costs more than that pick; red = no skill point and it loses money. Hover the dot for the numbers: each material and who sells it, what the craft brings back (and how many it makes), and the gold per point. **Add mats to list** in the recipe box puts Auction House materials on VoidAH's shopping list with amounts and vendor goods on VoidGPS's errands. A **Money marks** checkbox turns the dots off.
+- **What sells, not what's listed.** With VoidAH's scans, what you make counts at the price it actually sold for, and only as many as sold in the last 14 days. Listed but never sold = the vendor's price.
+- **Every step shows its money:** buy cost, your own materials used, what selling brings back, the gold per skill point, and the recipe it beat.
+- **Buy now, not later:** the shopping list stops at your first recipe still to learn (or your next rank); the rest is greyed and priced again when you get there.
+- **Plans to your current cap.** At the cap, it says what to train first and plans the next rank after it.
+- **Learn skills from trainer windows:** recipes now ask for the skill the trainer really needs (92 corrected). Recipes no trainer you've opened teaches are left out (Rough Bronze Bracers no longer sends you to a trainer who doesn't have it).
+- Two recipes you craft in turns show as one line. Vendors who walk a route are marked "walks around".
+- The VoidProf window is taller, so the steps show without scrolling.
+
 ## 1.7.3 — 2026-11-26
 
 - **No more hitch while crafting.** Every item you made rebuilt the whole recipe list (every recipe's reagents looked up again) and, with the VoidProf window open, redrew every profession tab and rebuilt each one's leveling plan: the screen froze for a moment on each craft, worst with Blacksmithing and Engineering. Now known recipes keep their reagents, the update waits until a craft is done, only the tab on screen is redrawn, and with Create All the plan updates once when you stop.

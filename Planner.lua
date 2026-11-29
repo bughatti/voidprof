@@ -92,7 +92,8 @@ local function Vendor(id)
         for _, v in ipairs(e.vendors or {}) do
             if not v.cost and not v.limited then
                 local info = v.map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(v.map)
-                m = { name = v.name, map = v.map, x = v.x, y = v.y, zone = info and info.name, price = e.buy / (e.qty or 1) }
+                m = { name = v.name, map = v.map, x = v.x, y = v.y, zone = info and info.name, price = e.buy / (e.qty or 1),
+                    walks = v.walks and true or nil }   -- walks a route (VoidGPS): rarely at the pin
                 break
             end
         end
@@ -199,32 +200,87 @@ end
 -- first AH_MAX of each item count at the AH price: 400 poultices won't sell there (an offline
 -- test ground 134 Simple Poultices because "selling" them paid for everything). Remembered per plan.
 local AH_CUT, AH_RESALE, AH_MAX = 0.05, 0.7, 20
-local resaleMemo = {}
+-- What actually SELLS (VoidAH Sales.lua: units gone between two full scans of the same house, an estimate):
+-- the user, 2026-11-28: leggings that "don't sell on the auction house, I had to vendor them", while bracers
+-- "sold pretty quickly". With sales tracked, a made item counts on the AH at what it sold for (the median sale,
+-- never above today's listing, after the cut) and only as many as sold in the last SOLD_HOURS; none sold = the
+-- vendor. Without sales data (no recent full scans, or no VoidAH): the old rule, 70% of the listing.
+local SOLD_HOURS = 14 * 24   -- the 14 days VoidAH keeps: sales are only seen when two full scans of the same house
+                              -- come within 3 h, so a short window was empty (newest sale 4.5 days old, 2026-11-28)
+local resaleMemo, tracked = {}, nil
+local function SalesTracked()
+    if tracked ~= nil then return tracked end
+    tracked = false
+    local AH = VoidUI and VoidUI.AH
+    local db = VoidUIAuctionDB and VoidUIAuctionDB._sold
+    if not (AH and AH.SoldSummary and AH.HouseKey and db) then return false end
+    local ok, house = pcall(AH.HouseKey, AH, nil)
+    local per = ok and db[house]
+    local cut = time() - SOLD_HOURS * 3600
+    for _, list in pairs(per or {}) do
+        local s = list[#list]
+        if s and (s[1] or 0) >= cut then tracked = true; break end
+    end
+    return tracked
+end
+Planner.SalesTracked = SalesTracked
+-- copper each at a vendor, copper each on the AH (0 = don't count the AH), how many the AH takes (nil = AH_MAX),
+-- and the sales seen ({ units, median } or nil)
 local function Resale(id)
     local m = resaleMemo[id]
-    if m then return m[1], m[2] end
+    if m then return m[1], m[2], m[3], m[4] end
     if not id then return 0, 0 end
     local vend = (DATA.items[id] and DATA.items[id].sell) or 0
     if vend == 0 and C_Item and C_Item.GetItemInfo then
         local s = select(11, C_Item.GetItemInfo(id))
         if type(s) == "number" and not (issecretvalue and issecretvalue(s)) then vend = s end
     end
-    local ah = 0
+    local ah, cap, sold = 0, nil, nil
     if VoidAH_Price then
         local p, src = VoidAH_Price(id)
-        if src == "ah" and type(p) == "number" then ah = p * (1 - AH_CUT) * AH_RESALE end
+        if src == "ah" and type(p) == "number" then
+            if SalesTracked() then
+                local okS, s = pcall(VoidUI.AH.SoldSummary, VoidUI.AH, id, nil, SOLD_HOURS)
+                if okS and s and (s.units or 0) > 0 then
+                    sold = s
+                    ah = math.min(p, s.median or p) * (1 - AH_CUT)
+                    cap = math.floor(s.units)
+                else
+                    ah, cap = 0, 0   -- nothing sold lately: it goes to the vendor
+                end
+            else
+                ah = p * (1 - AH_CUT) * AH_RESALE
+            end
+        end
     end
-    resaleMemo[id] = { vend, ah }
-    return vend, ah
+    resaleMemo[id] = { vend, ah, cap, sold }
+    return vend, ah, cap, sold
+end
+-- one line on what a made item sells like, for the step (nil without sales data)
+local function SellsText(id)
+    if not (id and SalesTracked()) then return nil end
+    local vend, ah, _, sold = Resale(id)
+    if sold then
+        return ("sells: %d in the last %d days at about %s%s"):format(sold.units, SOLD_HOURS / 24, Planner.Money(sold.median),
+            ah <= vend and " (the vendor pays more)" or "")
+    end
+    local listed = VoidAH_Price and select(2, VoidAH_Price(id)) == "ah"
+    return listed and ("listed on the AH but none sold in the last %d days: vendor it (%s)"):format(SOLD_HOURS / 24, Planner.Money(vend))
+        or ("vendor it (%s)"):format(Planner.Money(vend))
 end
 -- n of item id sold, the first ahLeft of them on the AH when that pays more: copper, AH count
 local function SellValue(id, n, ahLeft)
-    local vend, ah = Resale(id)
+    local vend, ah, cap = Resale(id)
     if ah <= vend then return n * vend, 0 end
+    -- callers pass AH_MAX minus what the path already put on the AH: the sales cap shrinks by that too (Sol)
+    if cap then ahLeft = math.min(ahLeft or 0, cap - (AH_MAX - (ahLeft or 0))) end
     local onAH = math.max(0, math.min(n, ahLeft or 0))
     return onAH * ah + (n - onAH) * vend, onAH
 end
 Planner.Resale = Resale
+-- forget remembered sale prices and sales (Build does this too): the profession window's money marks call it on
+-- each opening, so a new scan shows (WindowMarks.lua; they don't always build a plan, Sol)
+function Planner.ResetResale() resaleMemo, tracked = {}, nil end
 
 local function ItemName(id)
     return C_Item.GetItemNameByID(id) or (DATA.items[id] and DATA.items[id][1]) or ("item " .. id)
@@ -505,6 +561,7 @@ function Planner:Build(entry, skill)
     if not prof then return entry end
     vendorMemo = {}   -- nearest vendor changes as you move
     resaleMemo = {}   -- and prices with each scan
+    tracked = nil     -- and what sold between scans
     farmMemo = {}     -- and your skills and catches
     local cache = RecipeCache(entry.skill)
     local known = cache and cache.recipes
@@ -553,6 +610,26 @@ function Planner:Build(entry, skill)
     -- Every recipe with its materials and their prices (price nil = none yet:
     -- the recipe can still be used while you own enough of it).
     local recipes, unpriced = {}, 0
+    -- WoW Forever: have you opened a trainer window of this profession (your faction)? Then a trainer recipe that
+    -- no logged trainer and no trainer data teaches isn't one you can learn here, so it's never planned. The
+    -- user, 2026-11-28, Blacksmithing 117: the plan's first step was Rough Bronze Bracers, "a trainer, but which
+    -- one isn't known yet"; Snarl's logged window lists up to Iron Buckle (125) but not it, and no data names a
+    -- trainer. (Windows hide recipes you know; a known recipe never asks for a trainer.)
+    -- profLoggedTo = the highest skill a logged window of this profession asked for: an apprentice trainer's
+    -- window says nothing about recipes above its range
+    local profLoggedTo = 0
+    if DATA.forever and VoidProfDB and VoidProfDB.trainers then
+        local names = {}
+        for _, r in ipairs(prof.recipes) do names[r[2]] = true end
+        local mine = UnitFactionGroup and UnitFactionGroup("player")
+        for _, rec in pairs(VoidProfDB.trainers) do
+            if not rec.facs or rec.facs[mine] then
+                for n, req in pairs(rec.teaches or {}) do
+                    if names[n] and type(req) == "number" and req > profLoggedTo then profLoggedTo = req end
+                end
+            end
+        end
+    end
     for _, r in ipairs(prof.recipes) do
         local id = r[1]
         local isKnown = (known and known[id] ~= nil)
@@ -576,19 +653,38 @@ function Planner:Build(entry, skill)
         end
         -- a trainer recipe only the other faction's trainers teach (VoidGPS.Trainers: an empty list)
         -- is never planned (Codex: easy = false alone still let passes 2 and 3 pick it)
+        -- the learn skill: none for a recipe you know; else the lowest a trainer window you opened asked for,
+        -- measured, so it wins either way (the data's is the yellow point where no trainer was logged: Rough
+        -- Bronze Leggings learns at 80, yellow 120; the user, 2026-11-28)
+        local min, logged = r.min, nil
+        if isKnown then
+            min = 1
+        elseif DATA.forever and not r.book and VoidProf.TrainerLog then
+            local ok, seen = pcall(VoidProf.TrainerLog.For, VoidProf.TrainerLog, r[2])
+            for _, t in ipairs(ok and seen or {}) do
+                if (t.req or 0) > 0 and (not logged or t.req < logged) then logged = t.req end
+            end
+            if ok and seen and #seen > 0 then logged = logged or r.min end   -- taught here, no skill given
+            if logged then min = logged end
+        end
+        -- a trainer you've seen teach it beats an empty VoidGPS list (Sol review)
         local noTrainer = false
-        if DATA.forever and not r.book and not isKnown then
+        if DATA.forever and not r.book and not isKnown and not logged then
             local T = _G.VoidGPS and _G.VoidGPS.Trainers
             local ok, list = pcall(function() return T and T:For(id) end)
             noTrainer = ok and list ~= nil and #list == 0
+            -- nobody known to teach it, though you've seen this profession's trainers: not learnable here
+            if profLoggedTo >= (r.min or 0) and profLoggedTo > 0 and not (ok and list and #list > 0) then noTrainer = true end
         end
-        recipes[#recipes + 1] = { learn = learn, id = id, name = r[2], min = r.min, yellow = r.yellow, grey = r.grey,
+        recipes[#recipes + 1] = { learn = learn, id = id, name = r[2], min = min, yellow = r.yellow, grey = r.grey,
             ups = r.ups, est = est, mats = mats, known = isKnown, makes = r.makes,
             -- WoW Forever: a trainer recipe is a trainer visit away, so it competes with the ones you
             -- know (else 269 Wool Bandages to 149 instead of Heavy Wool at 115, 2026-11-09); recipe books
             -- (drops, vendors) wait for pass 2 like every unknown recipe on retail
             easy = isKnown or (DATA.forever and ((not r.book and not noTrainer) or learn ~= nil)) or false, book = r.book,
             never = noTrainer or nil,
+            -- its learn skill is the data's yellow-point stand-in (no trainer window logged it): likely late
+            guess = (r.guess and not isKnown and not logged) or nil,
             made = r.makes and r.makes.ids and r.makes.ids[1], madeN = r.makes and r.makes.n or 1 }
     end
 
@@ -743,15 +839,41 @@ function Planner:Build(entry, skill)
     -- WoW Forever: skill stops at 75 / 150 / 225 until the next rank is learned, so the plan
     -- goes to your cap (no Runecloth list at First Aid 74), and says what lifts it.
     -- (at exactly the cap too: 150/150 planned on to 300 before; Sol review)
+    -- Below your cap the plan goes to your cap (75/150 -> 150). AT your cap it shows the next rank (150/150 ->
+    -- 225) after a "raise your cap" line, instead of "nothing left to level". (2026-11-28: planning the next rank
+    -- from BELOW the cap was wrong: at 75/150 the tab said 75 to 225.) Poisons has no ranks: stops at its cap.
+    local rankCap, rankUp
     if DATA.forever and live and (live.max or 0) > 0 and live.max >= skill and live.max < target then
-        target = live.max
         local SC = VoidProf.SkillCap
-        local p = SC and SC:Professions()[entry.skill]
-        local st = p and SC:Step(p)
+        local p = SC and skill >= live.max and SC:Professions()[entry.skill]
+        local st = p and not (p.line == 40 or p.name == "Poisons") and SC:Step(p)
         local how = st and ((st.itemName and ("buy " .. st.itemName))
             or (st.questName and ("the quest " .. st.questName)) or (st.train and ("train " .. st.train)))
-        capNote = ("|cffaaaaaaStops at your cap, %d.%s|r"):format(target,
-            how and (" At %d: %s (VoidProf's %s tab pins where)."):format(st.minSkill or target, how, entry.skill) or "")
+        if how then
+            rankCap = live.max
+            target = math.min(target, live.max + 75)
+            -- where: the step's own spot (books, quests, capital trainers), else the nearest trainer of the rank
+            local w = SC:Where(st)
+            local go
+            if w then
+                go = { kind = st.item and "vendor" or "trainer", name = w.name, map = w.map, x = w.x / 100, y = w.y / 100, item = st.item }
+            elseif st.train then
+                local T = _G.VoidGPS and _G.VoidGPS.Trainers
+                local ok, list = pcall(function() return T and T.ForRank and T:ForRank(st.train) end)
+                local t = ok and list and list[1]
+                if t then go = { kind = "trainer", name = t.name, map = t.map, x = t.x, y = t.y } end
+            end
+            local needs = {}
+            if (st.minLevel or 0) > (UnitLevel("player") or 0) then needs[#needs + 1] = "level " .. st.minLevel end
+            rankUp = { at = rankCap, minSkill = st.minSkill, text = how:gsub("^%l", string.upper), go = go,
+                where = go and (go.name .. (w and w.zone and (", " .. w.zone) or "")) or nil,
+                needs = #needs > 0 and table.concat(needs, ", ") or nil }
+            capNote = ("|cffaaaaaaYou're at your cap, %d: %s first (shown above the steps; the tab's top pins where).|r")
+                :format(rankCap, how)
+        else
+            target = live.max
+            capNote = ("|cffaaaaaaStops at your cap, %d.|r"):format(target)
+        end
     end
 
     -- Craft by craft: the cheapest cost per expected point at the current skill,
@@ -770,6 +892,10 @@ function Planner:Build(entry, skill)
     while s < target and guard < 1000 do
         guard = guard + 1
         local best, bestCPP, bestChance
+        -- the money behind the pick, shown on the step (the user, 2026-11-28: "it has to be in comparison to how
+        -- much it costs to buy the mats to make the thing that then sells"): gold to buy, your own stock used,
+        -- what selling brings back, and the runner-up it beat
+        local bestBuy, bestOwn, bestBack, second, secondCPP
         -- 1: known recipes, 2: ones you don't know; a recipe you know may grind
         -- out the last points at low odds before you're sent to learn a new one
         -- for a single point. 3: anything with any chance at all, so the odds
@@ -801,17 +927,30 @@ function Planner:Build(entry, skill)
                         -- a trainer's fee is NOT counted here, only in the total: the planner counts gold,
                         -- not time, and with fees it ground 344 bandages at poor odds to save the 12g 50s
                         -- Runecloth training (First Aid 248, 2026-11-15); players pay the trainer
-                        if not bestCPP or cpp < bestCPP then best, bestCPP, bestChance = r, cpp, chance end
+                        if not bestCPP or cpp < bestCPP then
+                            if best and best ~= r then second, secondCPP = best, bestCPP end
+                            best, bestCPP, bestChance = r, cpp, chance
+                            bestBuy, bestOwn, bestBack = buy, own, math.min(back, 0.75 * cost)
+                        elseif r ~= best and (not secondCPP or cpp < secondCPP) then
+                            second, secondCPP = r, cpp
+                        end
                     end
                 end
             end
         end
         if not best then break end
         if best.learn and not best.got then best.got = true end   -- bought once, then it's yours
-        if not cur or cur.r ~= best then
-            cur = { r = best, from = s, count = 0 }
+        -- a step never runs across your cap: the crafts past it come after the rank-up
+        if not cur or cur.r ~= best or (rankCap and cur.from < rankCap and s >= rankCap) then
+            cur = { r = best, from = s, count = 0, afterRank = rankCap and s >= rankCap or nil,
+                buyG = 0, ownG = 0, backG = 0, points = 0,
+                alt = second and second.name or nil, altCPP = secondCPP, firstCPP = bestCPP, cmpAt = s }
             steps[#steps + 1] = cur
         end
+        cur.buyG, cur.ownG = cur.buyG + (bestBuy or 0), cur.ownG + (bestOwn or 0)
+        cur.backG = cur.backG + (bestBack or 0)
+        cur.points = cur.points + math.min(best.ups, target - s)
+        cur.cppSum = (cur.cppSum or 0) + bestCPP * math.min(best.ups, target - s)
         -- expected crafts for this skill-up; your stock goes down by whole
         -- crafts, as the step's rounded-up count will use it (else later
         -- recipes would be picked on stock this step already took)
@@ -830,8 +969,59 @@ function Planner:Build(entry, skill)
                 pool[xk] = pool[xk] + (now - had) * best.makes.n
             end
         end
-        s = math.min(s + best.ups, target)
+        s = math.min(s + best.ups, (rankCap and s < rankCap) and rankCap or target)
         cur.to = s
+    end
+    -- Two recipes taking turns (Coarse Blasting Powder / Coarse Dynamite, one craft a row, 11 rows; the user,
+    -- 2026-11-28) become one pair over the whole range: the maker first, then the one using what it makes.
+    do
+        local merged, i = {}, 1
+        local gated = false   -- an earlier step already ends "buy now" (a recipe to learn later, a rank-up)
+        local function open(r) return r.known or (r.min or 0) <= start end
+        local function learnableAt(r, at) return r.known or (r.min or 0) <= at end
+        while i <= #steps do
+            local a, b = steps[i], steps[i + 1]
+            local c = steps[i + 2]
+            -- never a pair with a recipe you can't learn at your skill yet while it would be where "buy now" ends:
+            -- a merged pair would move that spot (Sol review). Past an earlier gate it can't: pair them then, when
+            -- both are learnable where the pair starts (Heavy Blasting Powder / Heavy Dynamite at 125-131 in six
+            -- lines filled the AH Professions tab, seen in game 2026-11-29).
+            local pairable = (open(a.r) and open(b and b.r or a.r))
+                or (gated and b and learnableAt(a.r, a.from) and learnableAt(b.r, a.from))
+            if b and c and c.r == a.r and b.r ~= a.r and (a.afterRank == b.afterRank) and (c.afterRank == a.afterRank)
+                and pairable then
+                local j = i
+                while steps[j + 1] and (steps[j + 1].r == a.r or steps[j + 1].r == b.r) and steps[j + 1].afterRank == a.afterRank do j = j + 1 end
+                local pa = { r = a.r, from = a.from, to = steps[j].to, count = 0, afterRank = a.afterRank, with = b.r.name }
+                local pb = { r = b.r, from = a.from, to = steps[j].to, count = 0, afterRank = a.afterRank, with = a.r.name }
+                pa.buyG, pa.ownG, pa.backG, pa.points = 0, 0, 0, 0
+                pb.buyG, pb.ownG, pb.backG, pb.points = 0, 0, 0, 0
+                for k = i, j do
+                    local p, q = steps[k].r == a.r and pa or pb, steps[k]
+                    p.count = p.count + q.count
+                    p.buyG, p.ownG = p.buyG + (q.buyG or 0), p.ownG + (q.ownG or 0)
+                    p.backG, p.points = p.backG + (q.backG or 0), p.points + (q.points or 0)
+                    p.cppSum = (p.cppSum or 0) + (q.cppSum or 0)
+                end
+                pa.alt, pa.altCPP, pa.firstCPP, pa.cmpAt = a.alt, a.altCPP, a.firstCPP, a.cmpAt
+                pb.alt, pb.altCPP, pb.firstCPP, pb.cmpAt = b.alt, b.altCPP, b.firstCPP, b.cmpAt   -- B's own skill (Sol)
+                -- the maker first: B makes something A uses -> B, A
+                local bMakes = b.r.makes and b.r.makes.ids and b.r.makes.ids[1]
+                local bFeedsA = false
+                for _, m in ipairs(bMakes and a.r.mats or {}) do
+                    for _, id in ipairs(m.ids or { m.id }) do if id == bMakes then bFeedsA = true end end
+                end
+                if bFeedsA then merged[#merged + 1] = pb; merged[#merged + 1] = pa
+                else merged[#merged + 1] = pa; merged[#merged + 1] = pb end
+                if a.afterRank or not open(a.r) or not open(b.r) then gated = true end
+                i = j + 1
+            else
+                merged[#merged + 1] = a
+                if a.afterRank or not open(a.r) then gated = true end
+                i = i + 1
+            end
+        end
+        steps = merged
     end
     for _, st in ipairs(steps) do st.count = math.ceil(st.count - 1e-6) end
     local reached = s
@@ -846,7 +1036,8 @@ function Planner:Build(entry, skill)
     -- sells makes it endless, so `unlimited` says "as many as you buy" instead.
     local craftNow = {}
     noBuy = true
-    for _, r in ipairs(start < target and recipes or {}) do
+    -- (at your cap nothing gives a point until the rank-up, even though the plan runs on past it; Sol review)
+    for _, r in ipairs(start < (rankCap or target) and recipes or {}) do
         if r.known and r.min <= start and start < r.grey then
             local chance = 1
             if start >= r.yellow and r.grey > r.yellow then chance = (r.grey - start) / (r.grey - r.yellow) end
@@ -890,7 +1081,16 @@ function Planner:Build(entry, skill)
         -- milled pigments are never sent to a vendor (Sol review)
         -- (direct reagents only: depth 0 in Get, so an intermediate made in the step never counts; Sol)
         out.dBuy, out.dUsed = {}, {}
+        -- everything this step buys, nested too (herbs to mill, reagents of an intermediate): the "buy now"
+        -- split counts these (Sol review; boughtD is direct reagents only)
+        local before = {}
+        for id, n in pairs(out.buy) do before[id] = n end
         local buy, own = Use(st.r, st.count, stock, out)
+        st.boughtAll = {}
+        for id, n in pairs(out.buy) do
+            local d = n - (before[id] or 0)
+            if d > 1e-9 then st.boughtAll[id] = d end
+        end
         st.boughtD, st.usedD = out.dBuy, out.dUsed
         out.dBuy, out.dUsed = nil, nil
         if buy then totalCost = totalCost + buy else noPrice = true end
@@ -931,6 +1131,25 @@ function Planner:Build(entry, skill)
     table.sort(sellRows, function(a, b) return a.back > b.back end)
     plan.resale, plan.sell = resaleTotal, sellRows
 
+    -- Buy now = only what the steps up to your first gate need: the first step whose recipe you can't learn at
+    -- your skill yet, or that comes after a rank-up. Past it, hours of leveling can pass and prices / the plan
+    -- can change, so those materials are "later" (the user, 2026-11-28: "somebody could potentially waste all
+    -- their money"). The plan rebuilds when you get there.
+    local gateAt, gateWhy
+    local nowBuy = {}
+    for _, st in ipairs(steps) do
+        if not gateAt then
+            local r = st.r
+            if st.afterRank then
+                gateAt, gateWhy = st.from, rankUp and rankUp.text or "raise your cap"
+            elseif not r.known and (r.min or 0) > start then
+                gateAt, gateWhy = st.from, ("learn %s at skill %d"):format(r.name, r.min)
+            end
+        end
+        if gateAt then break end
+        for id, n in pairs(st.boughtAll or {}) do nowBuy[id] = (nowBuy[id] or 0) + n end
+    end
+    plan.gateAt, plan.gateWhy = gateAt, gateWhy
     local order = {}
     for id, n in pairs(buyN) do
         if n > 1e-9 then order[#order + 1] = id end
@@ -972,12 +1191,17 @@ function Planner:Build(entry, skill)
             if v and v.map then
                 go = { kind = "vendor", name = v.name, map = v.map, x = v.x, y = v.y, item = st.r.learn.item }
             elseif not st.r.book and DATA.forever then
-                local T = _G.VoidGPS and _G.VoidGPS.Trainers
-                local ok, list = pcall(function() return T and T:For(st.r.id) end)
-                -- none in the data (WoW Forever's own recipes): the trainers you've seen teach it
-                if not (ok and list) and VoidProf.TrainerLog then
-                    local seenList = VoidProf.TrainerLog:For(st.r.name)
-                    if #seenList > 0 then ok, list = true, seenList end
+                -- the trainers you've seen teach it come first: Forever's own windows, with Forever's skill and
+                -- fee (the user, 2026-11-28: the plan sent Vedi to Stranglethorn "skill 125" for Heavy Weightstone,
+                -- which Snarl in Orgrimmar teaches at 100); else VoidGPS's list (CMaNGOS, Classic's numbers)
+                local ok, list = false, nil
+                if VoidProf.TrainerLog then
+                    local okS, seenList = pcall(VoidProf.TrainerLog.For, VoidProf.TrainerLog, st.r.name)
+                    if okS and seenList and #seenList > 0 then ok, list = true, seenList end
+                end
+                if not ok then
+                    local T = _G.VoidGPS and _G.VoidGPS.Trainers
+                    ok, list = pcall(function() return T and T:For(st.r.id) end)
                 end
                 if ok and list then
                     trainers = list
@@ -1012,6 +1236,16 @@ function Planner:Build(entry, skill)
                 or "a trainer, but which one isn't known yet (open a trainer's window and VoidProf remembers what it teaches)") or nil,
             learnItem = st.r.learn and st.r.learn.item or nil,
             go = go, trainers = trainers,   -- click target (LevelUI) and every trainer for the tooltip
+            afterRank = st.afterRank,       -- past your cap: after plan.rankUp
+            sells = SellsText(st.r.made),   -- what the made item sells like (VoidAH's scans), or nil
+            -- the money behind the pick (expected, the planner's own numbers): gold to buy, your stock used (AH
+            -- value), back from selling, net per skill point, and the runner-up at this step's first point
+            buyG = st.buyG, ownG = st.ownG, backG = st.backG, points = st.points,
+            -- the planner's own score: buy + your stock at a quarter - resale (+ a recipe's price), per point
+            perPoint = (st.points or 0) > 0 and (st.cppSum or 0) / st.points or nil,
+            alt = st.alt, altPerPoint = st.altCPP, firstPerPoint = st.firstCPP, cmpAt = st.cmpAt,   -- both at skill cmpAt
+            with = st.with,                 -- crafted in turns with this recipe over the same range
+            learnUnchecked = st.r.guess,    -- learn skill not measured yet: the trainer may teach it earlier
         }
     end
     -- Only what's left to buy goes in the materials list (and its Add all). What's cheaper to farm
@@ -1020,7 +1254,7 @@ function Planner:Build(entry, skill)
     -- The gold total = the recipes to buy + every material bought (what's farmed is time, kept apart;
     -- a material with no price adds nothing and the notes say so). Summed here from the list, not
     -- from the steps: a step whose stock ran short returns no subtotal at all (Sol review).
-    local farmRows, farmMinutes, cash = {}, 0, 0
+    local farmRows, farmMinutes, cash, nowCash = {}, 0, 0, 0
     for _, id in ipairs(order) do
         local price, src = UnitPrice({ id })
         local n = math.ceil(buyN[id] - 1e-6)
@@ -1044,7 +1278,10 @@ function Planner:Build(entry, skill)
             end
             -- [5] = the vendor to buy it from (VoidGPS), when that's where it's cheapest
             local v = src == "vendor" and Vendor(id) or nil
-            plan.mats[#plan.mats + 1] = { n, ItemName(id), id, priceText, v or nil }
+            -- [6] = how many of them to buy now (up to plan.gateAt); the rest is for later
+            local now = gateAt and math.min(n, math.ceil((nowBuy[id] or 0) - 1e-6)) or n
+            if price then nowCash = nowCash + now * price end
+            plan.mats[#plan.mats + 1] = { n, ItemName(id), id, priceText, v or nil, now }
         end
     end
     totalCost = cash + learnCost + trainCost
@@ -1069,6 +1306,7 @@ function Planner:Build(entry, skill)
     end
     table.sort(fromRows, function(a, b) return a.n > b.n end)
 
+    plan.rankUp = rankUp
     plan.craftNow, plan.made, plan.fromOwn = craftNow, {}, {}
     plan.totalCost, plan.ownValue, plan.start, plan.reached = totalCost, ownValue, start, reached
     local notes = {}
@@ -1079,6 +1317,8 @@ function Planner:Build(entry, skill)
         -- Cooking 225/225 read "nothing left to level", 2026-11-10)
         if capNote and start >= target then
             notes[1] = capNote:gsub("Stops at your cap", "You're at your cap")
+        elseif capNote and rankUp then
+            notes[#notes + 1] = capNote   -- at the cap, nothing planned past it: still say how to raise it (Sol)
         end
         plan.summary = notes[1]
     else
@@ -1087,6 +1327,11 @@ function Planner:Build(entry, skill)
             anyEst and "; |cffaaaaaaest.|r = no Auction House price yet" or "")
         if trainCost > 0 then
             notes[1] = notes[1] .. (" That includes |cffffd200%s|r of trainer fees."):format(Money(trainCost))
+        end
+        if gateAt then
+            plan.nowCost = nowCash
+            notes[1] = notes[1] .. (" |cffffffffBuy now only what gets you to %d|r (about |cffffd200%s|r of materials; then %s): the rest is priced again when you get there.")
+                :format(gateAt, Money(nowCash), gateWhy)
         end
         if farmMinutes > 0 then
             local gph, own = VoidProf.Farm:GoldPerHour()
@@ -1110,7 +1355,9 @@ function Planner:Build(entry, skill)
             end
             notes[#notes + 1] = "|cffaaaaaaSell what you make: " .. table.concat(parts, ", ")
                 .. (#sellRows > 3 and (", +" .. (#sellRows - 3) .. " more") or "")
-                .. ". AH: after its 5% cut, at 70% of the price, at most " .. AH_MAX .. " of each.|r"
+                .. (SalesTracked()
+                    and (". AH: what it sold for in the last %d days (VoidAH's scans, an estimate), only as many as sold, at most %d, after the 5%% cut; none sold = vendor.|r"):format(SOLD_HOURS / 24, AH_MAX)
+                    or (". AH: after its 5%% cut, at 70%% of the price, at most %d of each (full AH scans a few hours apart show what really sells).|r"):format(AH_MAX))
         end
         if #farmRows > 0 then
             notes[#notes + 1] = "|cffffd200Farm yourself|r |cffaaaaaa(quicker for what it's worth than buying)|r:"
