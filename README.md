@@ -43,6 +43,7 @@ Open it with `/vp` or the minimap button. Every profession you have gets its own
 - **A dot on every recipe you know**, in the game's own profession window, so you don't need to open VoidProf: green = it makes money, or costs no more per skill point than VoidProf's pick at your skill; orange = it gives a skill point but costs more per point than that pick; red = no skill point and it loses money; ? = a material has no price yet
 - The game's own recipe colors still say whether you get a skill point; the dot is only about money
 - **Hover a dot for the numbers:** each material and its price (and who sells it, or the Auction House), what the craft brings back (and how many it makes), the profit or cost per craft, and while leveling the skill-up chance, the gold per point and VoidProf's pick
+- **The listing deposit too:** what the Auction House holds back a craft (you get it back when it sells). If it barely sells (under 14 in 14 days), it's marked as a risk, with what a craft loses if it expires and you sell it to a vendor instead
 - **Add mats to list** in the recipe box: Auction House materials go on VoidAH's shopping list with how many you need (what's in your bags and bank counts toward it), vendor goods on VoidGPS's errands list. While a recipe is orange or yellow, enough for the crafts until it turns green; otherwise the number next to Create
 - **Needs VoidAH** (its prices and sales are what the dots use): on by default when VoidAH is loaded, with a **Money marks** checkbox in the recipe box
 

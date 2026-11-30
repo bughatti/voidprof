@@ -1,5 +1,10 @@
 # VoidProf Changelog
 
+## 1.8.2 — 2026-11-29
+
+- **Money marks show the listing deposit:** hover a recipe's dot to see what the Auction House holds back a craft for a 48-hour listing (you get it back when it sells), worked out from your own listings in VoidAH. If it barely sells (under 14 in 14 days), it's in orange as a risk, with what a craft loses if it expires and you vendor it instead.
+- **Fixed:** a material the game hadn't loaded yet showed as "?" in the dot's tooltip (Shiny Red Apple for Jungle Stew). It now shows its name.
+
 ## 1.8.1 — 2026-11-29
 
 - **VoidHub window, Start page:** the weather where you are, next to your zone, with an animated sky behind your name: rain, snow, a sandstorm, the sun by day, or the moon and stars on a clear night.

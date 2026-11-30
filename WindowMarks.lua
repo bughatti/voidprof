@@ -179,6 +179,19 @@ Eval = function(recipeID, depth)
         out.value = vendEach * out.qty
     end
     if out.qty > 0 then out.each = out.value / out.qty end
+    -- the AH deposit to list one craft's worth: back when it sells, lost when it expires (20 Jungle Stews, 2 x 18s,
+    -- 2026-11-29: they sold, but on a slow seller the deposit can eat the profit). VoidAH learns the rate from your
+    -- own listings; the longest duration it knows (48 h, then 24, then 12).
+    local VM = rawget(_G, "VoidAH_Money")
+    if product and product > 0 and VM and VM.EstimateDeposit then
+        for _, dur in ipairs({ 3, 2, 1 }) do
+            local ok, dep = pcall(VM.EstimateDeposit, product, dur, out.qty)
+            if ok and type(dep) == "number" and dep > 0 then out.dep, out.depDur = dep, dur; break end
+        end
+        out.vendEach = vendEach
+        -- a slow seller: under one sale a day over the 14 days VoidAH keeps, or none seen at all
+        out.slow = not (out.sold and (out.sold.units or 0) >= 14)
+    end
     out.net = out.value - out.cost
     -- a skill point?
     local r = DataRecipe(prof, recipeID)
@@ -234,7 +247,15 @@ local function Tooltip(owner, recipeID)
         return
     end
     for _, m in ipairs(e.mats) do
-        local name = m.id and C_Item.GetItemNameByID(m.id) or "?"
+        -- the game's name, else VoidProf's own (a material the client hasn't loaded yet showed "2 x ?": Shiny Red
+        -- Apple for Jungle Stew, 2026-11-29); ask the game to load it for next time
+        local name = m.id and C_Item.GetItemNameByID(m.id)
+        if not name and m.id then
+            local items = VoidProf.ProfessionData and VoidProf.ProfessionData.items
+            name = items and items[m.id] and items[m.id][1]
+            if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, m.id) end
+        end
+        name = name or (m.id and ("item " .. m.id)) or "?"
         local have = Have(m.id)
         tip:AddDoubleLine(("%d x %s%s"):format(m.n, name, have > 0 and (" |cff888888(you have %d)|r"):format(have) or ""),
             Money(m.n * (m.price or 0)), 0.85, 0.85, 0.85, 1, 1, 1)
@@ -257,6 +278,21 @@ local function Tooltip(owner, recipeID)
             or ("Brings back (%s)"):format(how), Money(e.value), 1, 0.82, 0, 1, 1, 1)
     else
         tip:AddDoubleLine("Brings back", "nothing to sell", 1, 0.82, 0, 0.7, 0.7, 0.7)
+    end
+    -- the deposit to list it: a note for a good seller, a warning for a slow one (the user, 2026-11-29)
+    if e.dep then
+        local hours = ({ 12, 24, 48 })[e.depDur or 3] or 48
+        if not e.slow then
+            tip:AddLine(("Listing deposit: %s a craft (%d h), back when it sells"):format(Money(e.dep), hours), 0.6, 0.6, 0.65)
+        else
+            local why = e.sold and ("only %d sold in 14 days"):format(e.sold.units or 0) or "none seen selling in 14 days"
+            local loss = e.cost + e.dep - (e.vendEach or 0) * (e.qty or 1)
+            tip:AddLine(("Deposit risk: %s a craft (%d h) is lost if it doesn't sell; %s."):format(Money(e.dep), hours, why),
+                1, 0.55, 0.1, true)
+            if loss > 0 then
+                tip:AddLine(("If it expires and you vendor it, a craft loses %s."):format(Money(loss)), 1, 0.55, 0.1, true)
+            end
+        end
     end
     local nr, ng = e.net >= 0 and 0.25 or 0.95, e.net >= 0 and 0.9 or 0.3
     tip:AddDoubleLine(e.net >= 0 and "Profit a craft" or "Cost a craft", Money(math.abs(e.net)), 1, 1, 1, nr, ng, 0.3)
@@ -284,6 +320,7 @@ local function Tooltip(owner, recipeID)
     end
     tip:Show()
 end
+M.Tooltip = Tooltip   -- (the test reads the lines)
 
 ----------------------------------------------------------------------
 -- The mark on each recipe row
