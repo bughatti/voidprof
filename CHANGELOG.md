@@ -1,5 +1,10 @@
 # VoidProf Changelog
 
+## 1.8.1 — 2026-11-29
+
+- **VoidHub window, Start page:** the weather where you are, next to your zone, with an animated sky behind your name: rain, snow, a sandstorm, the sun by day, or the moon and stars on a clear night.
+- **VoidHub window:** new pictures for VoidHonor (the battleground box with its capture timers) and VoidChat (the Trade board) on the pages of Void addons you don't have yet.
+
 ## 1.8.0 — 2026-11-29
 
 - **New: money marks in the game's own profession window (WoW Forever, with VoidAH).** Every recipe you know gets a dot: green = it makes money, or costs no more per skill point than VoidProf's pick; orange = a skill point that costs more than that pick; red = no skill point and it loses money. Hover the dot for the numbers: each material and who sells it, what the craft brings back (and how many it makes), and the gold per point. **Add mats to list** in the recipe box puts Auction House materials on VoidAH's shopping list with amounts and vendor goods on VoidGPS's errands. A **Money marks** checkbox turns the dots off.
