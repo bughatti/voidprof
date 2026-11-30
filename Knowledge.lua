@@ -207,7 +207,10 @@ function K:Books(profName)
     local out = {}
     for _, b in ipairs((d and d.books) or {}) do
         local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(b.item)
-        if not name and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(b.item) end
+        if not name and C_Item.RequestLoadItemDataByID and not K._bookDead[b.item] then
+            K._bookWait[b.item] = true
+            if not K._bookAsked[b.item] then K._bookAsked[b.item] = true; C_Item.RequestLoadItemDataByID(b.item) end
+        end
         local req = K.FormatReq(b.req)
         local canBuy, missing = K.CheckReq(b.req, profName)
         -- the waypoint target carries the book + requirement into the row tooltip
@@ -381,6 +384,10 @@ lf:SetScript("OnEvent", function(_, event, msg, ...)
     C_Timer.After(2, learnStep)
 end)
 
+-- Book names the panel waits for (2026-11-30, the user: tabs "refreshing every second and pausing the game"): asked
+-- once each; only a waited-on book name arriving redraws (any item loading anywhere used to, once a second).
+K._bookWait, K._bookAsked, K._bookDead = K._bookWait or {}, K._bookAsked or {}, K._bookDead or {}
+
 local f = CreateFrame("Frame")
 for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "QUEST_TURNED_IN", "LOOT_CLOSED",
                      "SKILL_LINE_SPECS_RANKS_CHANGED", "SKILL_LINE_SPECS_UNLOCKED", "CURRENCY_DISPLAY_UPDATE",
@@ -393,7 +400,12 @@ end
 -- the panel open left the plan as it was (the user, 2026-11-04).
 local PLAN_EVENTS = { BAG_UPDATE_DELAYED = true, TRADE_SKILL_LIST_UPDATE = true, SKILL_LINES_CHANGED = true }
 local pending, replan
-f:SetScript("OnEvent", function(_, event)
+f:SetScript("OnEvent", function(_, event, a1, a2)
+    if event == "GET_ITEM_INFO_RECEIVED" then
+        if type(a1) ~= "number" or not K._bookWait[a1] then return end
+        K._bookWait[a1] = nil
+        if a2 == false then K._bookDead[a1] = true return end
+    end
     if event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then rememberSkillLine() end
     if PLAN_EVENTS[event] then replan = true end
     -- quest flags update a moment after the loot/turn-in: debounce

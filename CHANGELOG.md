@@ -1,5 +1,10 @@
 # VoidProf Changelog
 
+## 1.8.3 — 2026-11-30
+
+- Retail, Knowledge tab: redraws when a knowledge book's name it's waiting for arrives, not whenever any item loads.
+- **VoidHub window (WoW Forever): no more redrawing over and over.** Its pages redraw only when something they're waiting for arrives. The Quest Book page used to redraw whenever any item loaded anywhere in the game (tooltips, the Auction House), and the gear upgrade pages could redraw every second with a short pause.
+
 ## 1.8.2 — 2026-11-29
 
 - **Money marks show the listing deposit:** hover a recipe's dot to see what the Auction House holds back a craft for a 48-hour listing (you get it back when it sells), worked out from your own listings in VoidAH. If it barely sells (under 14 in 14 days), it's in orange as a risk, with what a craft loses if it expires and you vendor it instead.
