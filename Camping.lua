@@ -88,11 +88,15 @@ function C:Source(profName, e)
     local VD = _G.VoidDungeon
     if not (VD and VD.DropsOf) then
         -- the reported sources need no VoidDungeon (only the way there does; Codex)
-        return C:Reported(e, book, nil) or { text = ("%s drops from a boss: install VoidDungeon to see which"):format(book) }
+        return C:Reported(e, book, nil) or { text = ("%s drops from a boss: install VoidMap to see which (its dungeon guide)"):format(book) }
     end
+    -- what Void players saw drop wins over the data (the data's chance for a WoW Forever item isn't known, and since
+    -- VoidMap 0.4.0 its boss loot keeps every Forever item, blueprints included: 2026-12-03)
+    local learned = C:Learned(e, book, VD)
+    if learned then return learned end
     local ok, drops = pcall(VD.DropsOf, VD, e.book)
     local d = ok and drops and drops[1]
-    if not d then return C:Learned(e, book, VD) or C:Reported(e, book, VD) or { text = ("where %s drops isn't known yet"):format(book) } end
+    if not d then return C:Reported(e, book, VD) or { text = ("where %s drops isn't known yet"):format(book) } end
     local more = #drops > 1 and (" or %d more"):format(#drops - 1) or ""
     local at = d.at and d.at[1]
     return { text = ("%s drops from %s%s|r (%s, %s)%s"):format(book, GOLD, d.boss, d.dungeon, d.lv or "?", more),

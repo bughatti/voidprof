@@ -1,5 +1,11 @@
 # VoidProf Changelog
 
+## 1.8.4 — 2026-12-03
+
+- **WoW Forever, where a recipe drops:** what Void players have seen drop now comes first, before the dungeon data (its chance for WoW Forever's own items isn't known). The hint for boss drops points to VoidMap now (VoidDungeon moved into VoidMap 0.4.0).
+- **VoidHub window:** VoidDungeon is listed as part of VoidMap now (it moved into VoidMap 0.4.0).
+- **VoidHub window:** the PvP rank page marks your next rank on its bar; with VoidHonor installed, its voidscout.io sharing switches show there too; a new VoidLayer picture.
+
 ## 1.8.3 — 2026-11-30
 
 - Retail, Knowledge tab: redraws when a knowledge book's name it's waiting for arrives, not whenever any item loads.
