@@ -1,5 +1,9 @@
 # VoidProf Changelog
 
+## 1.8.5 — 2026-12-05
+
+- **VoidHub window, calendar pages (with VoidCalendar):** with "My time" on, events sit on their date in your time (a 12 AM raid showed a day late). The month view's "+N more" no longer hides under the third event. The Start page's next event shows its time, skips events that already started, and says "Running now" for holidays under way.
+
 ## 1.8.4 — 2026-12-03
 
 - **WoW Forever, where a recipe drops:** what Void players have seen drop now comes first, before the dungeon data (its chance for WoW Forever's own items isn't known). The hint for boss drops points to VoidMap now (VoidDungeon moved into VoidMap 0.4.0).
