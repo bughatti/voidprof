@@ -59,6 +59,7 @@ Open it with `/vp` or the minimap button. Every profession you have gets its own
 
 ### WoW Forever: rogues (Poisons and Lockpicking)
 - **Poisons tab:** your skill and cap (it goes up 5 with every level, 300 at 60), then the leveling plan from Forever's own poison recipes: which poison to make at each skill, the reagents and the poison vendor that sells them, and which new poison to learn from your rogue trainer (named, with the fee)
+- **Poison mats in one click:** at the poison vendor a button buys exactly the mats to bring Instant, Deadly, Wound and Crippling Poison up to one full stack each (20), at the best rank you know, minus what you already carry, with the total cost on it. A click shows the list and asks first; nothing is bought until you say yes, and it reports what arrived. Its tooltip lists what to make; right-click it to add Mind-numbing or drop one you never use. Open your Poisons window once so it knows your recipes
 - **Lockpicking tab:** a route from 1 to 300, from the boxes near Ratchet and Alther's Mill to the high-level footlockers. Each line says what to pick, the skill it needs, when to move on and where; the ones that give you points now are green, and a click sets a waypoint. The skill each box needs comes from WoW Forever's own lock data
 - The window widens to fit the extra tabs
 

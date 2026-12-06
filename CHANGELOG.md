@@ -1,5 +1,9 @@
 # VoidProf Changelog
 
+## 1.8.6 — 2026-12-06
+
+- **WoW Forever, rogues: poison mats in one click.** At the poison vendor a new button buys exactly the mats to bring Instant, Deadly, Wound and Crippling Poison up to one full stack each (20), at the best rank you know, minus what you already carry. A click shows exactly what it will buy and the total and asks first; it buys one item at a time, stays locked until everything is in your bags, and says what arrived. The tooltip lists what to make. Right-click it to add Mind-numbing or drop one you never use. No more working out how many Deathweed and vials to buy.
+
 ## 1.8.5 — 2026-12-05
 
 - **VoidHub window, calendar pages (with VoidCalendar):** with "My time" on, events sit on their date in your time (a 12 AM raid showed a day late). The month view's "+N more" no longer hides under the third event. The Start page's next event shows its time, skips events that already started, and says "Running now" for holidays under way.
