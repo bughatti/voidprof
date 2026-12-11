@@ -1,5 +1,9 @@
 # VoidProf Changelog
 
+## 1.8.8 — 2026-12-11
+
+- **Fixed: a new profession showed only after a /reload.** Drop one profession and learn another (Herbalism for Engineering, say) and VoidProf's window now shows the new profession's tab the next time you open it, or within a second if it's already open. Out of combat only.
+
 ## 1.8.7 — 2026-12-10
 
 - **New Profit tab: craft for profit.** Your professions are maxed, so what's worth crafting today? The Profit tab lists every recipe you know, best profit a craft first: what it sells for on the Auction House after the cut, minus what its materials cost. Prices come from your own VoidAH scans, a sale price is never counted above what the item was actually seen selling for, and vendor goods count at the vendor's price.

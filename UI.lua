@@ -191,6 +191,14 @@ local function GetActiveProfessionNames()
     return names
 end
 
+-- the professions the window's tabs were built for (UI:RebuildIfChanged)
+local builtSig
+local function ProfSig()
+    local n = GetActiveProfessionNames()
+    table.sort(n)
+    return table.concat(n, ",")
+end
+
 ----------------------------------------------------------------------
 -- Tab strip
 ----------------------------------------------------------------------
@@ -455,6 +463,7 @@ local function BuildPanel()
 
     -- Build tabs: one per active profession + "Cache" trailing tab
     local profs = GetActiveProfessionNames()
+    builtSig = ProfSig()
     local tabsList = {}
     for _, name in ipairs(profs) do tabsList[#tabsList + 1] = name end
     -- Craft for profit: your known recipes ranked by what they make you today (Profit.lua, 2026-12-10)
@@ -629,8 +638,41 @@ function UI:RefreshCaps()
     end
 end
 
+-- Your professions changed since the window was built (dropped Herbalism, learned Engineering; the user, 2026-12-10:
+-- "i had to reload for professions to pick it up"). The tabs are made once, so the window is built again: out of
+-- combat only (the Cooking tab holds a secure button); the old window is hidden and let go. true = rebuilt.
+function UI:RebuildIfChanged()
+    if not panel or InCombatLockdown() or ProfSig() == builtSig then return false end
+    local wasShown, tab = panel:IsShown(), activeTab
+    panel:Hide()
+    panel:ClearAllPoints()
+    panel = nil
+    wipe(tabButtons)
+    wipe(tabContents)
+    wipe(spellButtons)
+    activeTab = nil
+    BuildPanel()
+    if tab and tabContents[tab] then ShowTab(tab) end
+    if wasShown then UI:Toggle() end   -- the new window opens the way a closed one does (fresh numbers)
+    return true
+end
+
+-- test hook: act as if the professions changed (checks the rebuild without unlearning one)
+function UI:TestRebuild() builtSig = "?"; return UI:RebuildIfChanged() end
+
+local profWatch = CreateFrame("Frame")
+profWatch:RegisterEvent("SKILL_LINES_CHANGED")    -- a profession learned or unlearned
+profWatch:RegisterEvent("PLAYER_REGEN_ENABLED")   -- a change during a fight waits for its end
+local rebuildQueued = false
+profWatch:SetScript("OnEvent", function()
+    if rebuildQueued or not (panel and panel:IsShown()) then return end   -- a closed window rebuilds on opening
+    rebuildQueued = true
+    C_Timer.After(0.5, function() rebuildQueued = false; UI:RebuildIfChanged() end)
+end)
+
 function UI:Toggle()
     if CombatBlocked() then return end
+    if panel and not panel:IsShown() then UI:RebuildIfChanged() end
     BuildPanel()
     if panel:IsShown() then
         panel:Hide()
