@@ -92,6 +92,7 @@ local function MatPrice(id)
     end
     return nil
 end
+M.MatPrice = MatPrice   -- the Profit tab prices materials the same way (Profit.lua)
 
 -- VoidProf's own pick at your skill, from its plan. Built once and kept while your skill stays inside its first
 -- step (the pick is the same recipe there; Build is heavy, and every skill point would redo it, Sol)

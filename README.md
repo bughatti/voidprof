@@ -6,6 +6,8 @@
 
 Open it with `/vp` or the minimap button. Every profession you have gets its own tab.
 
+**Craft for profit (Profit tab):** every recipe you know, ranked by what it sells for on the Auction House after the cut minus what its materials cost, from your own VoidAH scans, with how fast it sells and how old the prices are; "Consumables" puts flasks, elixirs, potions, oils and buff food first.
+
 ---
 
 ### Leveling from what you have

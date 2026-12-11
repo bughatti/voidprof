@@ -63,6 +63,18 @@ function VoidProf:CaptureTradeSkillSnapshot()
         end
     end
 
+    -- the game's own category name of a recipe ("Flasks", "Agility Food"): the Profit tab's Consumables filter
+    -- (Profit.lua). One lookup per category per capture.
+    local catNames = {}
+    local function CatName(id)
+        if not id then return nil end
+        if catNames[id] == nil then
+            local okC, ci = pcall(C_TradeSkillUI.GetCategoryInfo, id)
+            catNames[id] = (okC and ci and ci.name) or false
+        end
+        return catNames[id] or nil
+    end
+
     for _, rID in ipairs(recipeIDs) do
         local rInfo = C_TradeSkillUI.GetRecipeInfo(rID)
         local old = prevRecipes and prevRecipes[rID]
@@ -72,6 +84,7 @@ function VoidProf:CaptureTradeSkillSnapshot()
             cache.recipes[rID] = {
                 id = rID, name = rInfo.name, output = old.output, outMin = old.outMin, outMax = old.outMax,
                 spellID = rInfo.recipeID, difficulty = rInfo.relativeDifficulty, categoryID = rInfo.categoryID,
+                cat = old.cat or CatName(rInfo.categoryID),
                 reagents = old.reagents, modifyingSlots = old.modifyingSlots or {},
             }
             cache.learnedCount = cache.learnedCount + 1
@@ -111,6 +124,7 @@ function VoidProf:CaptureTradeSkillSnapshot()
                 spellID         = rInfo.recipeID,  -- recipe ID == spell ID for crafts in 12.0
                 difficulty      = rInfo.relativeDifficulty,
                 categoryID      = rInfo.categoryID,
+                cat             = CatName(rInfo.categoryID),
                 reagents        = reagents,
                 modifyingSlots  = modifyingSlots,
             }

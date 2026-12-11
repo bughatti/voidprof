@@ -1,5 +1,12 @@
 # VoidProf Changelog
 
+## 1.8.7 — 2026-12-10
+
+- **New Profit tab: craft for profit.** Your professions are maxed, so what's worth crafting today? The Profit tab lists every recipe you know, best profit a craft first: what it sells for on the Auction House after the cut, minus what its materials cost. Prices come from your own VoidAH scans, a sale price is never counted above what the item was actually seen selling for, and vendor goods count at the vendor's price.
+- **Consumables first:** with raids open, the "Consumables" button shows flasks, elixirs, potions, oils, sharpening stones, buff food, explosives and bandages (yellow in the list). "Everything" shows all of them, and a button picks one profession.
+- **Honest numbers:** a material or product with no price seen says "no price seen" and goes to the bottom, never a guess. Each row shows how fast it sells (only what VoidAH's scans saw selling) and how old its prices are (orange after a day). Hover a row for every material, where it's bought, what it sold for and the profit.
+- Only recipes your character knows, in professions it still has. Open each profession window once so VoidProf knows them.
+
 ## 1.8.6 — 2026-12-06
 
 - **WoW Forever, rogues: poison mats in one click.** At the poison vendor a new button buys exactly the mats to bring Instant, Deadly, Wound and Crippling Poison up to one full stack each (20), at the best rank you know, minus what you already carry. A click shows exactly what it will buy and the total and asks first; it buys one item at a time, stays locked until everything is in your bags, and says what arrived. The tooltip lists what to make. Right-click it to add Mind-numbing or drop one you never use. No more working out how many Deathweed and vials to buy.

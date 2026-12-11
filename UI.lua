@@ -225,6 +225,7 @@ local function ShowTab(name)
     if name == "Cache" then UI:RefreshCache() end
     if name == "Camping" and VoidProf.Camping then VoidProf.Camping:RefreshTab() end
     if name == "Lockpicking" and VoidProf.Lockpick then VoidProf.Lockpick:RefreshTab() end
+    if name == "Profit" and VoidProf.Profit then VoidProf.Profit:RefreshTab() end
     UI:RefreshFilletStatus()
     if tabContents[name] and tabContents[name]._knowledge then VoidProf.KnowledgeUI:Refresh(name) end
     if tabContents[name] and tabContents[name]._cap then VoidProf.SkillCap:Refresh(tabContents[name]) end
@@ -456,6 +457,8 @@ local function BuildPanel()
     local profs = GetActiveProfessionNames()
     local tabsList = {}
     for _, name in ipairs(profs) do tabsList[#tabsList + 1] = name end
+    -- Craft for profit: your known recipes ranked by what they make you today (Profit.lua, 2026-12-10)
+    if VoidProf.Profit then tabsList[#tabsList + 1] = "Profit" end
     if FOREVER and VoidProf.Camping then tabsList[#tabsList + 1] = "Camping" end   -- every profession's camp items (Camping.lua)
     -- WoW Forever rogues: Lockpicking (Lockpick.lua)
     if FOREVER and VoidProf.Lockpick and VoidProf.Lockpick.IsRogue() then tabsList[#tabsList + 1] = "Lockpicking" end
@@ -488,6 +491,8 @@ local function BuildPanel()
             VoidProf.Lockpick:BuildTab(content)
         elseif tabName == "Camping" then
             VoidProf.Camping:BuildTab(content)
+        elseif tabName == "Profit" then
+            VoidProf.Profit:BuildTab(content)
         else
             BuildProfessionContent(content, tabName)
         end
@@ -642,6 +647,8 @@ function UI:Toggle()
         end
         -- spell buttons pick their spell again (a campfire tier learned since); out of combat here
         for b, fn in pairs(spellButtons) do applyAction(b, fn()) end
+        -- prices change while it's closed: the profit list is worked out again on opening
+        if activeTab == "Profit" and VoidProf.Profit then VoidProf.Profit:RefreshTab() end
         panel:Show()
         UI:RefreshCaps()
     end
