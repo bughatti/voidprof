@@ -1,5 +1,10 @@
 # VoidProf Changelog
 
+## 1.8.9 — 2026-12-20
+- The Void window shows the server time and your local time on its start page.
+
+- **Fixed: an error when the profession window opened during a fight.**
+
 ## 1.8.8 — 2026-12-11
 
 - **Fixed: a new profession showed only after a /reload.** Drop one profession and learn another (Herbalism for Engineering, say) and VoidProf's window now shows the new profession's tab the next time you open it, or within a second if it's already open. Out of combat only.

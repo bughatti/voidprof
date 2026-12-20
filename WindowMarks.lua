@@ -345,8 +345,6 @@ local function Mark(row)
     q:SetPoint("CENTER", 0, 0)
     q:SetText("?")
     m.q = q
-    -- a click on the mark still selects the recipe
-    if m.SetPropagateMouseClicks then m:SetPropagateMouseClicks(true) end
     m:SetScript("OnEnter", function(self) if self.recipeID then Tooltip(self, self.recipeID) end end)
     m:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.__vpMoney = m
@@ -365,6 +363,12 @@ local function Paint(row, node)
     if not e then if m then m:Hide() end return end
     m = Mark(row)
     m.recipeID = info.recipeID
+    -- a click on the mark still selects the recipe. Blocked in a fight (BugGrabber 12-15 and 12-18: the profession window
+    -- opened in combat), so it's set the first time the row is painted out of one.
+    if not m.vpClicks and m.SetPropagateMouseClicks and not InCombatLockdown() then
+        m:SetPropagateMouseClicks(true)
+        m.vpClicks = true
+    end
     local c = e.state == "green" and GREEN or e.state == "orange" and ORANGE or e.state == "red" and RED or GREY
     m.dot:SetColorTexture(c[1], c[2], c[3], 1)
     m.dot:SetShown(e.state ~= "unknown")
