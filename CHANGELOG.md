@@ -1,5 +1,8 @@
 # VoidProf Changelog
 
+## 2.0.0 (2026-12-27)
+- VoidProf is now the **Professions** part of VoidBags. Install VoidBags and tick Professions in its settings (the gear on the bag window, or /vb). Your VoidProf data carries over. This addon is only a hand-over stub now.
+
 ## 1.8.9 — 2026-12-20
 - The Void window shows the server time and your local time on its start page.
 

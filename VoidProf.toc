@@ -1,41 +1,10 @@
 ## Interface: 120105, 16001
-## Title: |cff00c7ffVoidProf|r
-## Notes: Profession companion: what to spend knowledge on, this week's knowledge sources, and the cheapest way to level from what your characters have
+## Title: |cff00c7ffVoidProf|r |cff888888(now part of VoidBags)|r
+## Notes: VoidProf is now the Professions part of VoidBags: install VoidBags and tick Professions in its settings (the gear on the bag window, or /vb). This folder only keeps your VoidProf data loadable for VoidBags.
 ## Author: Vede
-## Version: 1.8.9
+## Version: 2.0.0
 ## SavedVariables: VoidProfDB
-## SavedVariablesPerCharacter: VoidProfCharDB, VoidHubCharDB
+## SavedVariablesPerCharacter: VoidProfCharDB
+## IconTexture: Interface\Icons\Trade_BlackSmithing
 
-VoidMove.lua
-Compat.lua
-Core.lua
-Helpers.lua
-KnowledgeData.lua
-Route.lua
-SkillCap.lua
-GatherPlan.lua
-SkinPlan.lua
-Farm.lua
-ForeverRecipes.lua
-ItemUses.lua
-ForeverWrits.lua
-Drops.lua
-VendorRecipes.lua
-Knowledge.lua
-ProfessionData.lua [ExcludeLoadGameType camelot]
-ForeverProfessionData.lua
-TrainerLog.lua
-Planner.lua
-WindowMarks.lua
-Profit.lua
-LockpickData.lua
-Lockpick.lua
-PoisonStock.lua
-CampSpells.lua
-Camping.lua
-KnowledgeUI.lua
-LevelUI.lua
-UI.lua
-Minimap.lua
-VoidHubBundle.lua
-Libs\VoidHub\VoidHub.xml
+Stub.lua

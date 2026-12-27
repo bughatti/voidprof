@@ -1,0 +1,6 @@
+----------------------------------------------------------------------
+-- VoidProf 2.0 (2026-12-27): VoidProf now lives inside VoidBags as its Professions part (the VoidBags group: Bags +
+-- Auction House + Professions + VoidCraft). This stub runs nothing. It keeps declaring VoidProf's saved data
+-- (VoidProfDB, VoidProfCharDB), which VoidBags declares too under the same names: a player's old data loads from this
+-- addon's file and is saved in both.
+----------------------------------------------------------------------
