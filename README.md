@@ -1,4 +1,4 @@
-# VoidProf - Profession Leveling Guide & Planner
+# VoidProf - Profession Leveling Guide & Knowledge (merged into VoidBags)
 
 **Works on:** WoW Midnight · WoW Forever
 
